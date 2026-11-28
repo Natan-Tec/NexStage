@@ -92,6 +92,11 @@ ACTIONS: dict[str, dict[str, Any]] = {
         ],
     },
     "timerRestart": {"label": "Reiniciar cronômetro", "group": "Sistema", "params": []},
+    "openProjection": {
+        "label": "Abrir janela de projeção", "group": "Sistema",
+        "params": [param("monitor", "Monitor (0 = automático: o segundo, se houver)", "number", default=0, min=0, max=9)],
+    },
+    "closeProjection": {"label": "Fechar janela de projeção", "group": "Sistema", "params": []},
     "blackOn": {"label": "Tela preta (ligar)", "group": "Sistema", "params": []},
     "blackOff": {"label": "Tela preta (desligar)", "group": "Sistema", "params": []},
     "clearScreen": {"label": "Limpar a tela", "group": "Sistema", "params": []},
@@ -287,6 +292,16 @@ def _black_off(ctx: Context, params: dict[str, Any]) -> None:
 @action("clearScreen")
 def _clear_screen(ctx: Context, params: dict[str, Any]) -> None:
     ctx.host.apply({"live": False, "black": False})
+
+
+@action("openProjection")
+def _open_projection(ctx: Context, params: dict[str, Any]) -> None:
+    ctx.host.open_projection(int(params.get("monitor") or 0))
+
+
+@action("closeProjection")
+def _close_projection(ctx: Context, params: dict[str, Any]) -> None:
+    ctx.host.close_projection()
 
 
 @action("wait")

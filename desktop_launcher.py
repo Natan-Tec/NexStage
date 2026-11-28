@@ -131,8 +131,9 @@ def probe_existing_controller() -> str:
 
 def open_url(url: str) -> None:
     try:
-        opened = webbrowser.open(url, new=2)
-    except webbrowser.Error:
+        import server as nexstage_server
+        opened = nexstage_server.open_controller(url)
+    except Exception:  # noqa: BLE001
         opened = False
     if not opened:
         show_message(

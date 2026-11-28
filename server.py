@@ -34,6 +34,7 @@ import webbrowser
 import xml.etree.ElementTree as ET
 from contextlib import closing
 from http import HTTPStatus
+import appwindow
 import automation
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -43,7 +44,7 @@ import youtube as yt
 
 
 APP_NAME = "NexStage"
-APP_VERSION = "0.9.0"
+APP_VERSION = "0.9.1-beta.1"
 APP_AUTHOR = "Natan Gabriel"
 APP_REPOSITORY = "https://github.com/Natan-Tec/NexStage"
 GITHUB_LATEST_RELEASE_API = (
@@ -220,6 +221,7 @@ DEFAULT_SETTINGS = {
     "timer": DEFAULT_TIMER,
     "bible": {"showVersion": True, "referenceFormat": "full"},
     "fonts": {"autoImport": True, "prefix": "CMG"},
+    "ui": {"appWindow": True},
     "youtube": {"autoDownload": True, "defaultHeight": 720, "maxFps": 30, "volume": 0.8, "autoSwitchToFile": True},
     "song": {
         "showSectionLabels": True,
@@ -416,7 +418,11 @@ class UpdateService:
         if version_numbers(latest) == (0, 0, 0):
             raise ValueError("A release publicada não possui uma versão válida.")
         asset = self._asset_from_release(release)
-        available = version_numbers(latest) > version_numbers(self.current_version)
+        # a versão beta (ex.: 0.9.1-beta.1) vale menos que a estável de mesmo número (0.9.1)
+        def rank(value: str) -> tuple[int, int, int, int]:
+            return (*version_numbers(value), 0 if re.search(r"\d-[A-Za-z]", str(value)) else 1)
+
+        available = rank(latest) > rank(self.current_version)
         result = {
             "available": available,
             "currentVersion": self.current_version,
@@ -1789,6 +1795,13 @@ class AutomationHost:
             current.update(json.loads(json.dumps(changes)))
             STORE.update_state(current)
 
+    def open_projection(self, monitor: int = 0) -> None:
+        if not open_projection_window(int(monitor or 0)):
+            raise automation.AutomationError("Não encontrei Chrome ou Edge para abrir a projeção.")
+
+    def close_projection(self) -> None:
+        appwindow.close_window("projection")
+
     def media_url(self, name: str, kind: str = "") -> str:
         target = MEDIA_DIR / Path(str(name)).name
         if not name or not target.is_file():
@@ -1796,6 +1809,28 @@ class AutomationHost:
         if kind == "image" and target.suffix.lower() not in automation.IMAGE_SUFFIXES:
             raise automation.AutomationError("A logo precisa ser uma imagem.")
         return "/media/" + urllib.parse.quote(target.name)
+
+
+def app_window_enabled() -> bool:
+    return bool((STORE.settings.get("ui") or {}).get("appWindow", True))
+
+
+def open_controller(url: str) -> bool:
+    """Abre o controlador: janela do NexStage (sem barra do navegador) ou, se não der, uma aba normal."""
+    if app_window_enabled() and appwindow.open_window(url, DATA_DIR / "browser", "controller"):
+        return True
+    try:
+        return bool(webbrowser.open(url, new=2))
+    except webbrowser.Error:
+        return False
+
+
+def open_projection_window(monitor: int = 0) -> bool:
+    base = getattr(CURRENT_SERVER, "base_url", "") or "http://127.0.0.1:4310"
+    return appwindow.open_window(base + "/output", DATA_DIR / "browser", "projection", appwindow.pick_monitor(monitor))
+
+
+CURRENT_SERVER: Any = None
 
 
 AUTOMATIONS = automation.AutomationEngine(AutomationHost(), DATA_DIR / "automations.json")
@@ -1836,6 +1871,11 @@ class NexStageHandler(BaseHTTPRequestHandler):
                 self.send_json(STORE.wait_state(revision), cache=False)
             elif path.startswith("/api/media-thumb/"):
                 self.serve_media_thumbnail(path[len("/api/media-thumb/") :])
+            elif path == "/api/app-window":
+                self.send_json({
+                    "browser": Path(appwindow.find_browser() or "").name,
+                    "monitors": appwindow.monitors(), "projectionOpen": appwindow.is_open("projection"),
+                }, cache=False)
             elif path == "/api/automations":
                 self.send_json({**AUTOMATIONS.snapshot(), "catalog": automation.catalog()}, cache=False)
             elif path == "/api/media":
@@ -1927,6 +1967,13 @@ class NexStageHandler(BaseHTTPRequestHandler):
             payload = self.read_json_body()
             if path == "/api/state":
                 self.send_json(STORE.update_state(payload), cache=False)
+            elif path == "/api/projection/open":
+                if open_projection_window(int(payload.get("monitor") or 0)):
+                    self.send_json({"ok": True}, cache=False)
+                else:
+                    self.send_json({"error": "Não encontrei Chrome ou Edge para abrir a projeção."}, status=HTTPStatus.BAD_REQUEST, cache=False)
+            elif path == "/api/projection/close":
+                self.send_json({"closed": appwindow.close_window("projection")}, cache=False)
             elif path == "/api/automations/save":
                 try:
                     self.send_json({"item": AUTOMATIONS.save_item(payload)}, cache=False)
@@ -2368,6 +2415,9 @@ def create_server(
     instance.quiet = quiet
     public_host = "127.0.0.1" if host in {"0.0.0.0", "::"} else host
     instance.base_url = f"http://{public_host}:{port}"
+    global CURRENT_SERVER
+    CURRENT_SERVER = instance
+    AUTOMATIONS.start()
     return instance, port
 
 
@@ -2389,8 +2439,7 @@ def main() -> None:
     print("Pressione Ctrl+C para encerrar.\n")
 
     if not args.no_browser:
-        threading.Timer(0.55, lambda: webbrowser.open(url)).start()
-    AUTOMATIONS.start()
+        threading.Timer(0.55, lambda: open_controller(url)).start()
     try:
         server.serve_forever(poll_interval=0.25)
     except KeyboardInterrupt:

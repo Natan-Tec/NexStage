@@ -2017,7 +2017,7 @@
   async function exportSettingsFile() {
     try {
       const bundle = await api("/api/settings/export");
-      downloadJson(`NexStage-configuracoes-${bundle.appVersion || "0.9.0"}.nxsconfig`, bundle);
+      downloadJson(`NexStage-configuracoes-${bundle.appVersion || "0.9.1-beta.1"}.nxsconfig`, bundle);
       toast("Configurações exportadas", "O arquivo foi salvo na pasta de downloads.");
     } catch (error) { toast("Não foi possível exportar", error.message); }
   }
@@ -2316,7 +2316,7 @@
       if (app.appInfo?.updateSupported) setTimeout(() => checkForUpdates(true), 1800);
       if (/[?&]testar-atualizacao/.test(location.search)) setUpdateBadge(true, "teste"); // pré-visualiza o visual laranja
       setInterval(() => { updateClockPreview(); updateTimerPreview(); }, 500);
-      wireAutomations(); syncServerState();
+      wireAutomations(); wireAppWindow(); syncServerState();
     } catch (error) {
       document.body.innerHTML = `<main style="font:16px system-ui;padding:40px;color:white"><h1>NexStage não iniciou</h1><p>${String(error.message).replace(/[<>]/g, "")}</p></main>`;
     }
@@ -2481,6 +2481,30 @@
     $("#autoStopAll").addEventListener("click", async () => { await api("/api/automations/stop", { method: "POST", body: "{}" }); toast("Execuções paradas"); loadAutomations(); });
     loadAutomations();
     setInterval(() => { if (document.querySelector('[data-panel="auto"].active') && !$("#autoDialog").open) loadAutomations(); }, 2000);
+  }
+
+  // ---------------------------------------------------------------- Janelas do NexStage (beta)
+  async function loadAppWindow() {
+    try {
+      const info = await api("/api/app-window");
+      const select = $("#appMonitor");
+      select.replaceChildren(new Option("Automático (segundo monitor, se houver)", "0"));
+      info.monitors.forEach((m, i) => select.add(new Option(`${i + 1}. ${m.name} — ${m.width}×${m.height}${m.primary ? " • principal" : ""}`, String(i + 1))));
+      $("#appWindowToggle").checked = app.settings.ui?.appWindow !== false;
+      $("#appWindowHelp").textContent = info.browser
+        ? `Navegador encontrado: ${info.browser}. A projeção abre em tela cheia no monitor escolhido.`
+        : "Chrome ou Edge não foram encontrados; o NexStage continua abrindo no navegador padrão.";
+    } catch (_) { /* servidor ocupado */ }
+  }
+
+  function wireAppWindow() {
+    $("#appWindowToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), appWindow: event.target.checked }; saveSettings(); });
+    $("#openProjectionApp").addEventListener("click", async () => {
+      try { await api("/api/projection/open", { method: "POST", body: JSON.stringify({ monitor: Number($("#appMonitor").value) }) }); toast("Projeção aberta", "Feche com Alt+F4 ou pelo botão abaixo."); }
+      catch (error) { toast("Não foi possível abrir a projeção", error.message); }
+    });
+    $("#closeProjectionApp").addEventListener("click", async () => { await api("/api/projection/close", { method: "POST", body: "{}" }); });
+    loadAppWindow();
   }
 
   // Adota mudanças feitas no servidor (automações), senão o próximo envio do controlador as desfaria.

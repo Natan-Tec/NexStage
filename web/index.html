@@ -185,6 +185,7 @@
         <div class="settings-card"><b>Fontes CMG do Windows</b><p>O NexStage procura as fontes instaladas no sistema cujo nome começa com <b>CMG</b>, importa sozinho ao abrir e apaga as cópias iguais que você tinha importado à mão. Fontes importadas à mão sem equivalente no sistema são mantidas.</p><label class="check-row"><input type="checkbox" id="fontAutoImport" checked><span>Importar automaticamente ao abrir</span></label><div class="settings-inline"><span id="fontSyncStatus">Ainda não verificado</span><button class="button soft" id="fontSyncNow"><svg><use href="#i-refresh"/></svg> Procurar agora</button></div></div>
 
         <div class="settings-section-label">Monitor do telão</div>
+        <div class="settings-card"><b>Janelas do NexStage</b><p id="appWindowHelp">Abre o controlador e a projeção como janelas próprias, sem a barra do navegador (usa o Chrome ou Edge instalado).</p><label class="check-row"><input type="checkbox" id="appWindowToggle" checked><span>Abrir o controlador como aplicativo ao iniciar</span></label><label class="mini-field"><span>Monitor da projeção</span><select id="appMonitor"><option value="0">Automático (segundo monitor, se houver)</option></select></label><button class="button soft full" id="openProjectionApp"><svg><use href="#i-display"/></svg> Abrir projeção em tela cheia</button><button class="button ghost full" id="closeProjectionApp">Fechar a projeção</button></div>
         <div class="settings-card"><b>Abrir no monitor escolhido</b><p id="screenHelp">Detecte as telas e permita o gerenciamento de janelas no navegador.</p><label class="mini-field"><span>Monitor padrão</span><select id="screenSelect"><option value="">Automático / atual</option></select></label><label class="check-row"><input type="checkbox" id="screenFill" checked><span>Usar toda a área disponível</span></label><button class="button soft full" id="detectScreens"><svg><use href="#i-display"/></svg> Detectar monitores</button></div>
 
         <div class="settings-section-label">Interface</div>
@@ -203,7 +204,7 @@
 
         <div class="settings-section-label">Sobre e atualizações</div>
         <div class="settings-card about-card">
-          <div class="about-heading"><img src="/favicon.ico" alt=""><div><b>NexStage <span id="aboutVersion">0.9.0</span></b><small>por Natan Gabriel</small></div></div>
+          <div class="about-heading"><img src="/favicon.ico" alt=""><div><b>NexStage <span id="aboutVersion">0.9.1-beta.1</span></b><small>por Natan Gabriel</small></div></div>
           <dl class="about-details">
             <div><dt>Sistema</dt><dd id="aboutSystem">Carregando…</dd></div>
             <div><dt>Controlador</dt><dd><code id="aboutController">—</code></dd></div>
