@@ -325,3 +325,5 @@ O executável e o instalador recebem o ícone oficial, produto **NexStage** e au
 modificável conforme a licença do projeto.
 
 Projeto original, sem reaproveitamento de código do FreeShow.
+
+E-mail para contato: tecnologiconatan@gmail.com (em caso de alteração envie novamente sua mensagem)
