@@ -2180,7 +2180,7 @@
       try { await api("/api/projection/close", { method: "POST", body: "{}" }); } catch (_) {}
       setProjectionButton(false); return;
     }
-    if (!app.projectionApp) { openOutputPopup(); return; }
+    if (!app.projectionApp || app.settings.ui?.sharedBrowser) { openOutputPopup(); return; }
     try {
       await api("/api/projection/open", { method: "POST", body: JSON.stringify({ monitor: Number($("#appMonitor").value) }) });
       setProjectionButton(true);
@@ -2523,6 +2523,7 @@
       select.replaceChildren(new Option("Automático (segundo monitor, se houver)", "0"));
       info.monitors.forEach((m, i) => select.add(new Option(`${i + 1}. ${m.name} — ${m.width}×${m.height}${m.primary ? " • principal" : ""}`, String(i + 1))));
       $("#appWindowToggle").checked = app.settings.ui?.appWindow !== false;
+      $("#sharedBrowserToggle").checked = Boolean(app.settings.ui?.sharedBrowser);
       $("#appWindowHelp").textContent = info.browser
         ? `Navegador encontrado: ${info.browser}. A projeção abre em tela cheia no monitor escolhido.`
         : "Chrome ou Edge não foram encontrados; o NexStage continua abrindo no navegador padrão.";
@@ -2531,13 +2532,14 @@
 
   function wireAppWindow() {
     $("#appWindowToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), appWindow: event.target.checked }; saveSettings(); });
+    $("#sharedBrowserToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), sharedBrowser: event.target.checked }; saveSettings(); toast(event.target.checked ? "Navegador único ligado" : "Navegador único desligado", "Vale a partir do próximo clique em Abrir telão."); });
     $("#openProjectionApp").addEventListener("click", async () => {
       try { await api("/api/projection/open", { method: "POST", body: JSON.stringify({ monitor: Number($("#appMonitor").value) }) }); setProjectionButton(true); }
       catch (error) { toast("Não foi possível abrir a projeção", error.message); }
     });
     $("#closeProjectionApp").addEventListener("click", async () => { await api("/api/projection/close", { method: "POST", body: "{}" }); setProjectionButton(false); });
     loadAppWindow(); refreshProjectionState();
-    setInterval(() => { if (!document.hidden && app.projectionApp) refreshProjectionState(); }, 2500);
+    setInterval(() => { if (!document.hidden && app.projectionApp && !app.settings.ui?.sharedBrowser) refreshProjectionState(); }, 2500);
   }
 
   // Adota mudanças feitas no servidor (automações), senão o próximo envio do controlador as desfaria.

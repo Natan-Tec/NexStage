@@ -221,7 +221,7 @@ DEFAULT_SETTINGS = {
     "timer": DEFAULT_TIMER,
     "bible": {"showVersion": True, "referenceFormat": "full"},
     "fonts": {"autoImport": True, "prefix": "CMG"},
-    "ui": {"appWindow": True},
+    "ui": {"appWindow": True, "sharedBrowser": False},
     "youtube": {"autoDownload": True, "defaultHeight": 720, "maxFps": 30, "volume": 0.8, "autoSwitchToFile": True},
     "song": {
         "showSectionLabels": True,
