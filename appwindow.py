@@ -16,6 +16,14 @@ from typing import Any
 
 _PROCESSES: dict[str, subprocess.Popen] = {}
 
+# Menos coisas rodando em segundo plano no Chrome/Edge do NexStage (nada disso afeta vídeo, áudio ou fontes).
+LEAN_FLAGS = [
+    "--disable-extensions", "--disable-sync", "--disable-background-networking", "--disable-component-update",
+    "--disable-default-apps", "--disable-breakpad", "--disable-domain-reliability", "--disable-client-side-phishing-detection",
+    "--metrics-recording-only", "--no-pings", "--password-store=basic", "--disable-search-engine-choice-screen",
+    "--disable-features=Translate,OptimizationHints,MediaRouter,InterestFeedContentSuggestions,AutofillServerCommunication,CertificateTransparencyComponentUpdater",
+]
+
 
 def find_browser() -> str | None:
     override = os.environ.get("NEXSTAGE_BROWSER", "").strip()
@@ -126,8 +134,9 @@ def pick_monitor(index: int = 0) -> dict[str, Any] | None:
 def _build_command(browser: str, url: str, profile: Path, kind: str, monitor: dict[str, Any] | None) -> list[str]:
     command = [
         browser, f"--app={url}", f"--user-data-dir={profile}",
-        "--no-first-run", "--no-default-browser-check", "--disable-features=Translate",
+        "--no-first-run", "--no-default-browser-check",
         "--autoplay-policy=no-user-gesture-required",
+        *LEAN_FLAGS,
     ]
     if kind == "projection":
         if monitor:
