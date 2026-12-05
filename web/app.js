@@ -1113,7 +1113,10 @@
     app.media.forEach(media => {
       const card = document.createElement("div"); card.className = `media-card${app.state.background === media.url || app.state.overlay === media.url ? " active" : ""}`;
       if (media.type === "image") {
-        const image = document.createElement("img"); image.src = media.url; image.alt = media.name; image.loading = "lazy"; card.append(image);
+        const image = document.createElement("img"); image.alt = media.name; image.loading = "lazy"; image.decoding = "async";
+        image.src = media.url.replace("/media/", "/api/media-thumb/"); // miniatura leve; se falhar, usa o arquivo original
+        image.addEventListener("error", () => { if (image.src.includes("/api/media-thumb/")) image.src = media.url; }, { once: true });
+        card.append(image);
       } else {
         const placeholder = () => { const thumb = document.createElement("div"); thumb.className = "media-video-thumb"; thumb.append(makeIcon("i-play")); return thumb; };
         const image = document.createElement("img"); image.alt = media.name; image.loading = "lazy";
@@ -1331,6 +1334,7 @@
     const ui = app.settings.ui || {};
     document.documentElement.style.setProperty("--blue", ui.accentColor || "#1687ff");
     document.body.dataset.density = ui.density || "comfortable";
+    document.body.classList.toggle("light-mode", Boolean(ui.lightMode));
     const scale = Number(ui.scale || 100) / 100;
     const shell = $(".app-shell"); shell.style.zoom = String(scale); shell.style.width = `${100 / scale}%`; shell.style.height = `${100 / scale}vh`;
   }
@@ -2347,7 +2351,11 @@
       await loadAbout();
       if (app.appInfo?.updateSupported) setTimeout(() => checkForUpdates(true), 1800);
       if (/[?&]testar-atualizacao/.test(location.search)) setUpdateBadge(true, "teste"); // pré-visualiza o visual laranja
-      setInterval(() => { updateClockPreview(); updateTimerPreview(); }, 500);
+      let previewTick = 0;
+      setInterval(() => { // modo leve: atualiza as prévias a cada 1 s; janela escondida: não atualiza
+        if (document.hidden || (app.settings.ui?.lightMode && (previewTick++ & 1))) return;
+        updateClockPreview(); updateTimerPreview();
+      }, 500);
       wireAutomations(); wireAppWindow(); syncServerState();
     } catch (error) {
       document.body.innerHTML = `<main style="font:16px system-ui;padding:40px;color:white"><h1>NexStage não iniciou</h1><p>${String(error.message).replace(/[<>]/g, "")}</p></main>`;
@@ -2524,6 +2532,7 @@
       info.monitors.forEach((m, i) => select.add(new Option(`${i + 1}. ${m.name} — ${m.width}×${m.height}${m.primary ? " • principal" : ""}`, String(i + 1))));
       $("#appWindowToggle").checked = app.settings.ui?.appWindow !== false;
       $("#sharedBrowserToggle").checked = Boolean(app.settings.ui?.sharedBrowser);
+      $("#lightModeToggle").checked = Boolean(app.settings.ui?.lightMode);
       $("#appWindowHelp").textContent = info.browser
         ? `Navegador encontrado: ${info.browser}. A projeção abre em tela cheia no monitor escolhido.`
         : "Chrome ou Edge não foram encontrados; o NexStage continua abrindo no navegador padrão.";
@@ -2532,6 +2541,7 @@
 
   function wireAppWindow() {
     $("#appWindowToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), appWindow: event.target.checked }; saveSettings(); });
+    $("#lightModeToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), lightMode: event.target.checked }; applyUiSettings(); saveSettings(); });
     $("#sharedBrowserToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), sharedBrowser: event.target.checked }; saveSettings(); toast(event.target.checked ? "Navegador único ligado" : "Navegador único desligado", "Vale a partir do próximo clique em Abrir telão."); });
     $("#openProjectionApp").addEventListener("click", async () => {
       try { await api("/api/projection/open", { method: "POST", body: JSON.stringify({ monitor: Number($("#appMonitor").value) }) }); setProjectionButton(true); }

@@ -221,7 +221,7 @@ DEFAULT_SETTINGS = {
     "timer": DEFAULT_TIMER,
     "bible": {"showVersion": True, "referenceFormat": "full"},
     "fonts": {"autoImport": True, "prefix": "CMG"},
-    "ui": {"appWindow": True, "sharedBrowser": False},
+    "ui": {"appWindow": True, "sharedBrowser": False, "lightMode": False},
     "youtube": {"autoDownload": True, "defaultHeight": 720, "maxFps": 30, "volume": 0.8, "autoSwitchToFile": True},
     "song": {
         "showSectionLabels": True,
@@ -303,33 +303,35 @@ _thumb_lock = threading.Lock()
 
 
 def media_thumbnail(source: Path) -> Path | None:
-    """A still frame of a background video (cached on disk), so the Fundos tab shows pictures instead of icons."""
+    """Miniatura (480 px) em disco: quadro de vídeos e versão leve de imagens, para o controlador não decodificar fotos enormes."""
     suffix = source.suffix.lower()
-    if suffix in {".jpg", ".jpeg", ".png", ".webp", ".gif"}:
-        return source
+    is_image = suffix in {".jpg", ".jpeg", ".png", ".webp", ".gif"}
     ffmpeg = STORE.yt_tools.ffmpeg_path()
     if not ffmpeg:
-        return None
+        return source if is_image else None
+    keeps_alpha = suffix in {".png", ".webp", ".gif"}
     stat = source.stat()
     prefix = hashlib.sha1(source.name.encode()).hexdigest()[:16]
-    thumb = THUMB_DIR / f"{prefix}-{stat.st_size}-{int(stat.st_mtime)}.jpg"
+    extension = ".png" if is_image and keeps_alpha else ".jpg"
+    thumb = THUMB_DIR / f"{prefix}-{stat.st_size}-{int(stat.st_mtime)}{extension}"
     with _thumb_lock:
         if thumb.is_file():
             return thumb
         THUMB_DIR.mkdir(parents=True, exist_ok=True)
-        for old in THUMB_DIR.glob(f"{prefix}-*.jpg"):
-            old.unlink(missing_ok=True)  # an older version of the same file
-        temporary = thumb.with_suffix(".tmp.jpg")
-        for position in ("1", "0"):  # very short clips have no frame at 1 s
+        for old in THUMB_DIR.glob(f"{prefix}-*"):
+            old.unlink(missing_ok=True)  # uma versão antiga do mesmo arquivo
+        temporary = thumb.with_name(thumb.stem + ".tmp" + extension)
+        for position in (("",) if is_image else ("1", "0")):  # clipes muito curtos não têm quadro em 1 s
+            seek = ["-ss", position] if position else []  # imagem estática não aceita -ss (descarta o único quadro)
             yt.run_capture([
-                ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-ss", position, "-i", str(source),
-                "-frames:v", "1", "-vf", "scale=480:-2", str(temporary),
+                ffmpeg, "-hide_banner", "-loglevel", "error", "-y", *seek, "-i", str(source),
+                "-frames:v", "1", "-vf", "scale='min(480,iw)':-2", str(temporary),
             ], 60)
             if temporary.is_file() and temporary.stat().st_size > 0:
                 os.replace(temporary, thumb)
                 return thumb
         temporary.unlink(missing_ok=True)
-    return None
+    return source if is_image else None
 
 
 def unique_path(directory: Path, filename: str) -> Path:
