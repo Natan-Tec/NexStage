@@ -2141,7 +2141,24 @@
     toast("Editor visual pronto", "Você também pode arrastar o elemento diretamente na prévia grande.");
   }
 
-  function openOutputWindow() {
+  // Botão "Abrir telão": usa a janela própria do NexStage (monitor das Configurações) e vira vermelho para fechar.
+  app.projectionApp = false;
+  function setProjectionButton(open) {
+    app.projectionOpen = open;
+    const button = $("#openOutput");
+    button.classList.toggle("is-open", open);
+    $("#openOutputLabel").textContent = open ? "Fechar telão" : "Abrir telão";
+  }
+
+  async function refreshProjectionState() {
+    try {
+      const info = await api("/api/app-window");
+      app.projectionApp = Boolean(info.browser);
+      if (app.projectionApp) setProjectionButton(Boolean(info.projectionOpen));
+    } catch (_) { /* servidor ocupado */ }
+  }
+
+  function openOutputPopup() {
     const key = refs.screenSelect.value; const screen = app.screens.find(item => screenKey(item) === key);
     let width = 1280, height = 720, left, top;
     if (screen) {
@@ -2152,7 +2169,22 @@
     if (Number.isFinite(left)) features.push(`left=${Math.round(left)}`, `top=${Math.round(top)}`);
     const output = window.open("/output", "nexstage_output", features.join(","));
     if (!output) { toast("O navegador bloqueou a janela", "Permita pop-ups para o endereço local do NexStage."); return; }
+    app.outputPopup = output; setProjectionButton(true);
+    const watch = setInterval(() => { if (output.closed) { clearInterval(watch); app.outputPopup = null; setProjectionButton(false); } }, 800);
     if (screen) setTimeout(() => { try { output.moveTo(left, top); output.resizeTo(width, height); output.focus(); } catch (_) {} }, 350);
+  }
+
+  async function openOutputWindow() {
+    if (app.projectionOpen) {
+      if (app.outputPopup && !app.outputPopup.closed) { app.outputPopup.close(); return; }
+      try { await api("/api/projection/close", { method: "POST", body: "{}" }); } catch (_) {}
+      setProjectionButton(false); return;
+    }
+    if (!app.projectionApp) { openOutputPopup(); return; }
+    try {
+      await api("/api/projection/open", { method: "POST", body: JSON.stringify({ monitor: Number($("#appMonitor").value) }) });
+      setProjectionButton(true);
+    } catch (error) { toast("Não foi possível abrir o telão", error.message); openOutputPopup(); }
   }
 
   function targetForPreviewKind(kind) {
@@ -2500,11 +2532,12 @@
   function wireAppWindow() {
     $("#appWindowToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), appWindow: event.target.checked }; saveSettings(); });
     $("#openProjectionApp").addEventListener("click", async () => {
-      try { await api("/api/projection/open", { method: "POST", body: JSON.stringify({ monitor: Number($("#appMonitor").value) }) }); toast("Projeção aberta", "Feche com Alt+F4 ou pelo botão abaixo."); }
+      try { await api("/api/projection/open", { method: "POST", body: JSON.stringify({ monitor: Number($("#appMonitor").value) }) }); setProjectionButton(true); }
       catch (error) { toast("Não foi possível abrir a projeção", error.message); }
     });
-    $("#closeProjectionApp").addEventListener("click", async () => { await api("/api/projection/close", { method: "POST", body: "{}" }); });
-    loadAppWindow();
+    $("#closeProjectionApp").addEventListener("click", async () => { await api("/api/projection/close", { method: "POST", body: "{}" }); setProjectionButton(false); });
+    loadAppWindow(); refreshProjectionState();
+    setInterval(() => { if (!document.hidden && app.projectionApp) refreshProjectionState(); }, 2500);
   }
 
   // Adota mudanças feitas no servidor (automações), senão o próximo envio do controlador as desfaria.

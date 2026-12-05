@@ -496,6 +496,10 @@ body.update-ready .update-status[data-state="available"] { border-color: #ff8a1f
 
 .auto-editor .dialog-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; } .auto-editor input, .auto-editor select { background:var(--panel-3); color:var(--text); border:1px solid var(--line); border-radius:7px; padding:6px 8px; }
 
+/* botão Abrir/Fechar telão */
+#openOutput.is-open { background:#c8344d; border-color:#e04a63; color:#fff; }
+#openOutput.is-open:hover { background:#d9435c; }
+
 /* ==== tema laranja (atualização disponível) — gerado ==== */
 body.update-ready .button:hover { border-color:#66533a; }
 body.update-ready .button.primary { background:linear-gradient(180deg, #ff9127, #f38102); border-color:#ff9736; box-shadow:0 6px 18px #ff89052d; }
