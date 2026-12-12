@@ -182,9 +182,9 @@ h2 { font-size: 17px; }
 .workspace-head h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px; }
 .live-badge { display: flex; align-items: center; gap: 6px; color: #647890; font-size: 8.5px; font-weight: 800; letter-spacing: .09em; }
 .live-badge span { width: 6px; height: 6px; border-radius: 50%; background: #35465a; }
-.preview-suite { flex: 0 0 auto; width: 100%; margin: 4px 0 17px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(148px, 27%); align-items: start; gap: 13px; }
+.preview-suite { flex: 0 0 auto; width: 100%; margin: 4px 0 17px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(128px, 19%); align-items: start; gap: 13px; }
 .lyrics-preview-panel { min-width: 0; display: grid; place-items: start center; }
-.preview-frame { width: min(100%, calc((100vh - 440px) * 1.777)); aspect-ratio: 16 / 9; margin: 0 auto; border-radius: 10px; background: #080c12; position: relative; overflow: hidden; box-shadow: 0 14px 50px #0008; border: 1px solid #253244; }
+.preview-frame { width: min(100%, calc((100vh - 400px) * 1.777)); aspect-ratio: 16 / 9; margin: 0 auto; border-radius: 10px; background: #080c12; position: relative; overflow: hidden; box-shadow: 0 14px 50px #0008; border: 1px solid #253244; }
 .preview-bg { position: absolute; inset: 0; background: radial-gradient(circle at 18% 25%, #1766a3 0, transparent 32%), radial-gradient(circle at 90% 90%, #113e70 0, transparent 36%), linear-gradient(145deg, #0e2036, #070a10 65%); background-size: cover; background-position: center; }
 .preview-vignette { position: absolute; inset: 0; background: radial-gradient(circle, transparent 30%, #02050a83 100%), linear-gradient(0deg, #02050a40, transparent 40%); }
 .preview-overlay { position: absolute; z-index: 3; top: 5%; right: 4%; width: 13%; max-height: 18%; object-fit: contain; display: none; }

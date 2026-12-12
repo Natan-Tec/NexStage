@@ -44,7 +44,7 @@ import youtube as yt
 
 
 APP_NAME = "NexStage"
-APP_VERSION = "0.9.2-beta.1"
+APP_VERSION = "0.9.1"
 APP_AUTHOR = "Natan Gabriel"
 APP_REPOSITORY = "https://github.com/Natan-Tec/NexStage"
 GITHUB_LATEST_RELEASE_API = (
@@ -420,7 +420,7 @@ class UpdateService:
         if version_numbers(latest) == (0, 0, 0):
             raise ValueError("A release publicada não possui uma versão válida.")
         asset = self._asset_from_release(release)
-        # a versão beta (ex.: 0.9.2-beta.1) vale menos que a estável de mesmo número (0.9.1)
+        # a versão beta (ex.: 0.9.1-beta.1) vale menos que a estável de mesmo número (0.9.1)
         def rank(value: str) -> tuple[int, int, int, int]:
             return (*version_numbers(value), 0 if re.search(r"\d-[A-Za-z]", str(value)) else 1)
 

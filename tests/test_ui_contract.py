@@ -46,8 +46,8 @@ class ControllerPreviewContractTests(unittest.TestCase):
         self.assertIn("stagePreviewOverlay", self.parser.images)
 
     def test_monitor_has_output_and_prepared_modes(self):
-        self.assertRegex(self.html, r'data-monitor-view="output"')
-        self.assertRegex(self.html, r'data-monitor-view="draft"')
+        # a prévia pequena mostra só o telão: a antiga chave Saída/Preparado não existe mais
+        self.assertNotIn('data-monitor-view', self.html)
 
     def test_video_preview_uses_a_frozen_canvas_frame(self):
         self.assertIn("function captureVideoFrame", self.javascript)

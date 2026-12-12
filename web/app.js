@@ -199,11 +199,11 @@
     } else if (name === "songs") {
       app.visualEditorMode = "";
       app.draftMode = "song";
-      if (app.deck.length) renderPreview();
+      renderPreview(); // também sem música escolhida: tira o relógio/cronômetro da prévia grande
     } else if (name === "bible") {
       app.visualEditorMode = "";
       app.draftMode = "bible";
-      if (app.deck.length) renderPreview();
+      renderPreview();
       restoreBibleOnce();
     } else if ((name === "songs" || name === "bible") && app.deck.length) {
       renderPreview();
@@ -659,12 +659,13 @@
   }
 
   function renderLyricsPreview() {
-    if (app.visualEditorMode === "clock" || app.visualEditorMode === "timer") {
+    const draftKind = ["clock", "timer"].find(kind => kind === app.visualEditorMode || kind === app.draftMode);
+    if (draftKind) {
       renderVisual({
         frame: refs.previewFrame, background: refs.previewBg, overlay: refs.previewOverlay,
         copy: refs.previewCopy, label: refs.previewLabel, text: refs.previewText,
         reference: refs.previewReference, videoHint: refs.videoHint
-      }, buildDraftPreviewState(), app.visualEditorMode === "timer" ? "Cronômetro" : "Relógio");
+      }, buildDraftPreviewState(), draftKind === "timer" ? "Cronômetro" : "Relógio");
       return;
     }
     const fallback = app.state?.mode !== "clock" ? app.state?.slide : null;
@@ -682,9 +683,8 @@
 
   function renderMonitorPreview() {
     if (!app.state) return;
-    const isDraft = app.monitorView === "draft";
-    const state = isDraft ? buildDraftPreviewState() : app.state;
-    const black = !isDraft && Boolean(state.black);
+    const state = app.state; // a prévia pequena mostra só o que está no telão; o preparado fica na prévia grande
+    const black = Boolean(state.black);
     renderVisual({
       frame: refs.stagePreviewFrame, background: refs.stagePreviewBg, overlay: refs.stagePreviewOverlay,
       copy: refs.stagePreviewCopy, label: refs.stagePreviewLabel, text: refs.stagePreviewText,
@@ -692,10 +692,7 @@
     }, state, "Nada selecionado", true, black);
     refs.stagePreviewBlackout.classList.toggle("visible", black);
     refs.monitorStatus.className = "monitor-status";
-    if (isDraft) {
-      refs.monitorStatus.textContent = "PRÉVIA";
-      refs.monitorHelp.textContent = "Mostra o relógio ou visual preparado sem enviá-lo ao público.";
-    } else if (black) {
+    if (black) {
       refs.monitorStatus.textContent = "PRETO";
       refs.monitorStatus.classList.add("black");
       refs.monitorHelp.textContent = "O telão do público está totalmente preto.";
@@ -708,13 +705,9 @@
       refs.monitorStatus.classList.add("off");
       refs.monitorHelp.textContent = "A saída está limpa; o último visual permanece disponível para conferência.";
     }
-    $$("[data-monitor-view]").forEach(button => button.classList.toggle("active", button.dataset.monitorView === app.monitorView));
   }
 
-  function setMonitorView(view) {
-    app.monitorView = view === "draft" ? "draft" : "output";
-    renderMonitorPreview();
-  }
+  function setMonitorView() { renderMonitorPreview(); }
 
   function renderPreview() {
     if (!app.state) return;
@@ -1412,8 +1405,8 @@
     const content = formatClockContent(clockDraft());
     refs.clockPreview.textContent = content.text;
     refs.clockDate.textContent = content.reference;
-    const monitorState = app.state && (app.monitorView === "draft" ? buildDraftPreviewState() : app.state);
-    if (monitorState?.mode === "clock") renderMonitorPreview();
+    if (app.state?.mode === "clock") renderMonitorPreview();
+    if (app.draftMode === "clock") renderLyricsPreview(); // o relógio preparado anda na prévia grande
   }
 
   function clockDraftChanged() {
@@ -1545,8 +1538,8 @@
   function updateTimerPreview() {
     const content = formatTimerContent(timerDraft());
     refs.timerNow.textContent = content.text; refs.timerLeft.textContent = content.reference || "—";
-    const monitorState = app.state && (app.monitorView === "draft" ? buildDraftPreviewState() : app.state);
-    if (monitorState?.mode === "timer") renderMonitorPreview();
+    if (app.state?.mode === "timer") renderMonitorPreview();
+    if (app.draftMode === "timer") renderLyricsPreview(); // o cronômetro preparado anda na prévia grande
   }
 
   function buildTimerState(live = app.state.live) {
@@ -2021,7 +2014,7 @@
   async function exportSettingsFile() {
     try {
       const bundle = await api("/api/settings/export");
-      downloadJson(`NexStage-configuracoes-${bundle.appVersion || "0.9.2-beta.1"}.nxsconfig`, bundle);
+      downloadJson(`NexStage-configuracoes-${bundle.appVersion || "0.9.1"}.nxsconfig`, bundle);
       toast("Configurações exportadas", "O arquivo foi salvo na pasta de downloads.");
     } catch (error) { toast("Não foi possível exportar", error.message); }
   }
@@ -2298,7 +2291,6 @@
     [refs.uiDensity, refs.confirmDelete, refs.confirmClear, refs.previewMode, refs.screenFill].forEach(control => control.addEventListener("change", generalSettingsChanged));
     $("#clearFrameCache").addEventListener("click", () => { app.videoFrameCache.clear(); refs.previewBg.dataset.source = ""; refs.stagePreviewBg.dataset.source = ""; renderPreview(); toast("Cache de frames limpo"); });
 
-    $$("[data-monitor-view]").forEach(button => button.addEventListener("click", () => setMonitorView(button.dataset.monitorView)));
     refs.goLive.addEventListener("click", () => { if (app.draftMode === "clock") presentClock(); else if (app.draftMode === "timer") presentTimer(); else if (app.deck.length) { app.monitorView = "output"; pushState(buildLyricsState(true)); } else toast("Escolha o que apresentar", "Selecione um slide ou abra o relógio."); });
     refs.blackout.addEventListener("click", () => { app.monitorView = "output"; pushState({ ...app.state, black: !app.state.black }); });
     $("#clearOutput").addEventListener("click", () => { if (app.settings.ui?.confirmClear && !confirm("Limpar a saída do telão?")) return; app.monitorView = "output"; pushState({ ...app.state, live: false, black: false }); });
