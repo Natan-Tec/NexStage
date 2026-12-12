@@ -27,6 +27,11 @@
   .card:hover .del { opacity:1; }
   .empty { color:var(--muted); padding:40px 10px; text-align:center; border:1px dashed var(--line); border-radius:12px; }
   .note { color:var(--muted); font-size:12px; margin:0 0 12px; }
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:20px; max-width:340px; text-align:center; }
+  dialog::backdrop { background:#000a; }
+  #qr svg, #qr img { width:220px; height:220px; background:#fff; padding:8px; border-radius:8px; }
+  .pin { font-size:34px; letter-spacing:8px; font-weight:700; margin:8px 0; }
+  .url { word-break:break-all; color:var(--muted); font-size:12.5px; }
   #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#000d; padding:8px 14px; border-radius:8px; display:none; }
 </style>
 </head>
@@ -36,14 +41,30 @@
   <button id="project" class="primary">Abrir projeção</button>
   <select id="monitor" title="Monitor da projeção"><option value="0">Monitor: automático</option></select>
   <button id="black" title="Tela preta">Preto</button>
+  <button id="phone">Celular</button>
   <span class="spacer"></span>
+  <button id="quit" title="Fechar o Fundo Vivo">Sair</button>
   <label class="btn">Adicionar vídeos<input id="file" type="file" accept="video/*" multiple hidden></label>
 </header>
 <main>
   <p class="note" id="folder"></p>
   <div class="grid" id="grid"></div>
 </main>
+<dialog id="phoneDialog">
+  <h3 style="margin-top:0">Controle pelo celular</h3>
+  <p class="note">O celular precisa estar no mesmo Wi-Fi do computador. O Windows pode pedir permissão de rede na primeira vez: aceite em “Redes privadas”.</p>
+  <button id="remoteToggle" class="primary"></button>
+  <div id="remoteInfo" hidden>
+    <div id="qr" style="margin:14px 0"></div>
+    <div class="url" id="remoteUrl"></div>
+    <div class="note" style="margin-top:10px">PIN</div>
+    <div class="pin" id="remotePin"></div>
+    <button id="newPin">Gerar outro PIN</button>
+  </div>
+  <p><button id="closePhone">Fechar</button></p>
+</dialog>
 <div id="toast"></div>
+<script src="/qrcode.js"></script>
 <script>
 (() => {
   const $ = selector => document.querySelector(selector);
@@ -106,6 +127,24 @@
     }
     event.target.value = ""; toast("Pronto"); refresh();
   });
+
+  let remote = { on: false };
+  function renderRemote() {
+    $("#remoteToggle").textContent = remote.on ? "Desligar controle pelo celular" : "Ligar controle pelo celular";
+    $("#remoteToggle").className = remote.on ? "open" : "primary";
+    $("#remoteInfo").hidden = !remote.on;
+    $("#phone").classList.toggle("on", remote.on);
+    if (!remote.on) return;
+    $("#remoteUrl").textContent = remote.url; $("#remotePin").textContent = remote.pin;
+    const qr = qrcode(0, "M"); qr.addData(remote.url); qr.make(); $("#qr").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+  }
+  const remoteCall = async body => { try { remote = await post("/api/remote", body); } catch (error) { toast(error.message); } renderRemote(); };
+  $("#phone").addEventListener("click", async () => { await remoteCall(); $("#phoneDialog").showModal(); });
+  $("#remoteToggle").addEventListener("click", () => remoteCall({ on: !remote.on }));
+  $("#newPin").addEventListener("click", async () => { remote = await post("/api/remote/pin"); renderRemote(); });
+  $("#closePhone").addEventListener("click", () => $("#phoneDialog").close());
+  $("#quit").addEventListener("click", async () => { if (confirm("Fechar o Fundo Vivo (e a projeção)?")) { await post("/api/quit").catch(() => {}); window.close(); document.body.innerHTML = '<p class="note" style="padding:30px">Fundo Vivo fechado. Pode fechar esta janela.</p>'; } });
+  fetch("/api/remote").then(r => r.json()).then(data => { remote = data; renderRemote(); }).catch(() => {});
 
   refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 2500);
 })();

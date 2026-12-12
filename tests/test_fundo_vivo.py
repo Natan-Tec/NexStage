@@ -44,3 +44,48 @@ def test_play_black_and_persist(tmp_path, monkeypatch):
     finally:
         server.shutdown()
     assert json.loads(fv.SETTINGS.read_text())["video"] == "a.webm"
+
+
+def raw(base, path, body=None, cookie=None):
+    headers = {"Cookie": cookie} if cookie else {}
+    request = urllib.request.Request(base + path, data=None if body is None else json.dumps(body).encode(), method="GET" if body is None else "POST", headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return response.status, response.read(), response.headers
+    except urllib.error.HTTPError as error:
+        return error.code, error.read(), error.headers
+
+
+def test_remote_pin_and_permissions(tmp_path, monkeypatch):
+    fv = load(tmp_path, monkeypatch)
+    (fv.VIDEOS / "a.webm").write_bytes(b"x" * 100)
+    local = fv.make_server(0)
+    threading.Thread(target=local.serve_forever, daemon=True).start()
+    lbase = f"http://127.0.0.1:{local.server_address[1]}"
+    try:
+        status, data = call(lbase, "/api/remote", {"on": True})
+        assert data["on"] and len(data["pin"]) == 4
+        rbase = f"http://127.0.0.1:{fv.Remote.port()}"
+        assert raw(rbase, "/remoto")[0] == 200
+        assert raw(rbase, "/api/remote/info")[0] == 401
+        assert raw(rbase, "/api/play", {"name": "a.webm"})[0] == 401
+        wrong = "0000" if data["pin"] != "0000" else "1111"
+        assert raw(rbase, "/api/auth", {"pin": wrong})[0] == 403
+        status, _, headers = raw(rbase, "/api/auth", {"pin": data["pin"]})
+        assert status == 200
+        cookie = headers["Set-Cookie"].split(";")[0]
+        assert raw(rbase, "/api/play", {"name": "a.webm"}, cookie)[0] == 200
+        assert raw(rbase, "/api/black", {"black": True}, cookie)[0] == 200
+        assert json.loads(raw(rbase, "/api/remote/info", cookie=cookie)[1])["black"] is True
+        for forbidden in ("/api/delete", "/api/upload", "/api/projection/open", "/api/remote", "/api/quit", "/api/monitor"):
+            assert raw(rbase, forbidden, {"name": "a.webm"}, cookie)[0] == 404, forbidden
+        assert raw(rbase, "/api/videos", cookie=cookie)[0] == 404
+        assert (fv.VIDEOS / "a.webm").exists()
+        for _ in range(5):
+            raw(rbase, "/api/auth", {"pin": wrong})
+        assert raw(rbase, "/api/auth", {"pin": data["pin"]})[0] == 429
+        call(lbase, "/api/remote/pin", {})
+        assert raw(rbase, "/api/remote/info", cookie=cookie)[0] == 401  # PIN novo derruba o cookie antigo
+    finally:
+        fv.Remote.stop()
+        local.shutdown()

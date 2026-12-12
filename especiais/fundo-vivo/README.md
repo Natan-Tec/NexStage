@@ -17,5 +17,12 @@ Só Python (biblioteca padrão) + HTML/CSS/JS, reaproveitando o `appwindow.py` d
 - O último fundo escolhido é lembrado ao reabrir.
 - Outra pasta: defina a variável `FUNDO_VIVO_HOME` (os vídeos ficam em `<pasta>/videos`).
 
-## Fora desta versão
-- Controle pelo celular (fica para depois).
+## Controle pelo celular
+1. No painel, clique em **Celular** e em **Ligar**. Aparece um QR code, o endereço e um PIN de 4 dígitos.
+2. No celular (mesmo Wi-Fi), leia o QR code, digite o PIN e toque num vídeo para trocar o fundo. Também tem o botão **Preto**.
+3. O celular só troca o fundo e põe preto: não envia, não exclui e não abre/fecha a projeção.
+4. Depois de 5 PINs errados seguidos, o celular espera 1 minuto. **Gerar outro PIN** derruba os celulares já conectados.
+5. Fica desligado até você ligar. Na primeira vez o Windows pode pedir permissão de rede: aceite em "Redes privadas".
+
+## Programa (.exe)
+Em Releases, procure a versão **Fundo Vivo** (pré-lançamento, separada do NexStage). O botão **Sair** do painel fecha tudo.

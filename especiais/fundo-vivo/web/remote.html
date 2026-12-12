@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fundo Vivo — remoto</title>
+<style>
+  :root { --bg:#0d1117; --panel:#161b24; --line:#262d3a; --text:#e8edf5; --muted:#8a94a7; --accent:#1687ff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui,sans-serif; }
+  header { position:sticky; top:0; display:flex; gap:10px; align-items:center; padding:12px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; flex:1; }
+  button { font:inherit; color:var(--text); background:#202838; border:1px solid var(--line); border-radius:10px; padding:12px 16px; }
+  button.on { background:#fff; color:#000; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:12px; }
+  .card { background:var(--panel); border:3px solid var(--line); border-radius:12px; overflow:hidden; }
+  .card.active { border-color:#2fd37a; }
+  .card .shot { aspect-ratio:16/9; background:#000; }
+  .card img { width:100%; height:100%; object-fit:cover; display:block; }
+  .card .name { padding:6px 8px; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #login { padding:40px 20px; text-align:center; }
+  #login input { font:inherit; font-size:32px; width:8ch; text-align:center; letter-spacing:8px; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--text); }
+  #msg { color:#ff8a98; min-height:1.4em; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<section id="login">
+  <h2>Fundo Vivo</h2>
+  <p>Digite o PIN que aparece no computador.</p>
+  <input id="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••">
+  <p id="msg"></p>
+  <button id="enter">Entrar</button>
+</section>
+<section id="app" hidden>
+  <header><h1>Fundo Vivo</h1><button id="black">Preto</button></header>
+  <div class="grid" id="grid"></div>
+</section>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const post = (url, body) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let info = { videos: [], video: "", black: false }, rev = 0, polling = false;
+  function render() {
+    $("#black").classList.toggle("on", info.black);
+    $("#grid").innerHTML = info.videos.map(v => `<div class="card${v.name === info.video && !info.black ? " active" : ""}" data-name="${esc(v.name)}"><div class="shot"><img alt="" src="/thumb/${encodeURIComponent(v.name)}"></div><div class="name">${esc(v.name.replace(/\.[^.]+$/, ""))}</div></div>`).join("");
+  }
+  async function load() {
+    const r = await fetch("/api/remote/info", { cache: "no-store" });
+    if (r.status === 401) { $("#app").hidden = true; $("#login").hidden = false; return false; }
+    info = await r.json(); $("#login").hidden = true; $("#app").hidden = false; render(); return true;
+  }
+  async function poll() {
+    if (polling) return; polling = true;
+    while (true) {
+      try {
+        const r = await fetch("/api/state?since=" + rev, { cache: "no-store" });
+        if (r.status === 401) { polling = false; return load(); }
+        const s = await r.json(); rev = s.revision; info = { ...info, video: s.video, black: s.black }; render();
+        if (!document.hidden) { const l = await fetch("/api/remote/info", { cache: "no-store" }); if (l.ok) { const d = await l.json(); info.videos = d.videos; render(); } }
+      } catch (_) { await new Promise(r => setTimeout(r, 2000)); }
+    }
+  }
+  async function enter() {
+    const r = await post("/api/auth", { pin: $("#pin").value });
+    if (r.ok) { if (await load()) poll(); } else $("#msg").textContent = (await r.json().catch(() => ({}))).error || "Erro";
+  }
+  $("#enter").onclick = enter; $("#pin").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
+  $("#grid").addEventListener("click", async e => { const c = e.target.closest(".card"); if (!c) return; info.video = c.dataset.name; info.black = false; render(); await post("/api/play", { name: c.dataset.name }); if (navigator.vibrate) navigator.vibrate(30); });
+  $("#black").onclick = async () => { info.black = !info.black; render(); await post("/api/black", { black: info.black }); };
+  load().then(ok => ok && poll());
+})();
+</script>
+</body>
+</html>
