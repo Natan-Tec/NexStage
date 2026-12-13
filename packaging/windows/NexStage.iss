@@ -1,5 +1,5 @@
 #define MyAppName "NexStage"
-#define MyAppVersion "0.9.1"
+#define MyAppVersion "0.9.2-beta.2"
 #define MyAppPublisher "Natan Gabriel"
 #define MyAppURL "https://github.com/Natan-Tec/NexStage"
 #define MyAppExeName "NexStage.exe"
@@ -16,7 +16,7 @@ AppUpdatesURL={#MyAppURL}/releases
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=Instalador do NexStage
 VersionInfoProductName={#MyAppName}
-VersionInfoProductVersion=0.9.1.0
+VersionInfoProductVersion=0.9.2.0
 DefaultDirName=C:\NexStage
 DefaultGroupName=NexStage
 DisableProgramGroupPage=yes

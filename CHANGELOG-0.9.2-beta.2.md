@@ -1,3 +1,11 @@
+# NexStage 0.9.2-beta.2 (pré-lançamento)
+
+Novo em relação à 0.9.1:
+- **Atalhos configuráveis:** Configurações → "Atalhos do teclado". `F5` abre e fecha o telão; dá para trocar a tecla de cada ação, limpar e restaurar o padrão.
+- **Encerrar NexStage:** botão nas configurações que fecha o programa por completo (servidor, projeção e painel).
+- **Linux:** atalho "Encerrar NexStage" no menu de aplicativos (instalador novo).
+- Atalho de tela preta/limpar/projetar agora exige a tecla exata (Shift + B não faz mais nada).
+
 # NexStage 0.9.1
 
 Esta versão reúne tudo o que foi testado nas betas 0.9.1-beta.1 e 0.9.2-beta.1.
