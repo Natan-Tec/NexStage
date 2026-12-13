@@ -139,3 +139,11 @@ class ControllerPreviewContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuitButtonContract(unittest.TestCase):
+    def test_quit_button_and_route(self):
+        root = Path(__file__).resolve().parents[1]
+        self.assertIn('id="quitApp"', (root / "web/index.html").read_text(encoding="utf-8"))
+        self.assertIn('"/api/quit"', (root / "server.py").read_text(encoding="utf-8"))
+        self.assertIn("QUIT_HOOK = quit_app", (root / "desktop_launcher.py").read_text(encoding="utf-8"))

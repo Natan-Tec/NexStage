@@ -2138,6 +2138,54 @@
     toast("Editor visual pronto", "Você também pode arrastar o elemento diretamente na prévia grande.");
   }
 
+  // Atalhos de teclado: ações fixas, teclas que o usuário pode trocar (guardadas em settings.ui.shortcuts).
+  const SHORTCUTS = [
+    { id: "projection", label: "Abrir / fechar o telão (iniciar a apresentação)", key: "F5" },
+    { id: "present", label: "Projetar o que está preparado", key: "Enter" },
+    { id: "next", label: "Próximo slide", key: "ArrowRight" },
+    { id: "prev", label: "Slide anterior", key: "ArrowLeft" },
+    { id: "black", label: "Tela preta", key: "b" },
+    { id: "clear", label: "Limpar a projeção", key: "Escape" },
+    { id: "bible", label: "Buscar passagem na Bíblia", key: "/" },
+  ];
+  const keyName = key => ({ " ": "Espaço", ArrowRight: "→", ArrowLeft: "←", ArrowUp: "↑", ArrowDown: "↓", Escape: "Esc" }[key] || (key.length === 1 ? key.toUpperCase() : key));
+  const comboName = combo => combo ? combo.split("+").map(keyName).join(" + ") : "—";
+  function eventCombo(event) {
+    if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return "";
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    return [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", event.metaKey && "Meta", key].filter(Boolean).join("+");
+  }
+  function shortcutKeys() {
+    const saved = app.settings.ui?.shortcuts || {};
+    return Object.fromEntries(SHORTCUTS.map(item => [item.id, typeof saved[item.id] === "string" ? saved[item.id] : item.key]));
+  }
+  function shortcutAction(event) {
+    const combo = eventCombo(event); if (!combo) return "";
+    const keys = shortcutKeys();
+    return Object.keys(keys).find(id => keys[id] && keys[id] === combo) || "";
+  }
+  function renderShortcuts() {
+    const box = $("#shortcutList"); if (!box) return;
+    const keys = shortcutKeys();
+    box.innerHTML = SHORTCUTS.map(item => `<div class="shortcut-row"><span>${item.label}</span><button class="button soft" data-shortcut="${item.id}">${comboName(keys[item.id])}</button></div>`).join("")
+      + '<p class="hint">Fixos: 1–9 pulam para a seção da música; Shift + ← → muda o capítulo da Bíblia.</p>';
+  }
+  function captureShortcut(id, button) {
+    button.textContent = "Aperte a tecla… (Esc cancela, Delete limpa)";
+    const handler = event => {
+      if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+      event.preventDefault(); event.stopPropagation(); removeEventListener("keydown", handler, true);
+      if (event.key === "Escape") { renderShortcuts(); return; }
+      const combo = event.key === "Delete" || event.key === "Backspace" ? "" : eventCombo(event);
+      const keys = shortcutKeys();
+      const clash = combo && Object.keys(keys).find(other => other !== id && keys[other] === combo);
+      if (clash) { toast("Tecla já usada", `${comboName(combo)} é de "${SHORTCUTS.find(item => item.id === clash).label}". Troque aquela primeiro.`); renderShortcuts(); return; }
+      app.settings.ui = { ...(app.settings.ui || {}), shortcuts: { ...(app.settings.ui?.shortcuts || {}), [id]: combo } };
+      saveSettings(); renderShortcuts();
+    };
+    addEventListener("keydown", handler, true);
+  }
+
   // Botão "Abrir telão": usa a janela própria do NexStage (monitor das Configurações) e vira vermelho para fechar.
   app.projectionApp = false;
   function setProjectionButton(open) {
@@ -2307,7 +2355,8 @@
     addEventListener("keydown", event => {
       if (/INPUT|SELECT|TEXTAREA/.test(event.target.tagName) || refs.onlineDialog.open || refs.ljaDialog.open || refs.slideDialog.open || refs.newSongDialog.open) return;
       if (ytActiveTab() && app.yt?.status?.item && ytHandleKey(event)) return;
-      if (event.key === "/" && !event.ctrlKey && !event.altKey && !event.metaKey) { event.preventDefault(); switchTab("bible"); refs.bibleQuick.focus(); refs.bibleQuick.select(); return; }
+      const action = shortcutAction(event);
+      if (action === "bible") { event.preventDefault(); switchTab("bible"); refs.bibleQuick.focus(); refs.bibleQuick.select(); return; }
       if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && event.shiftKey && app.draftMode === "bible" && app.bibleChapter) {
         event.preventDefault(); stepBibleChapter(event.key === "ArrowRight" ? 1 : -1, { present: true }); return;
       }
@@ -2315,11 +2364,14 @@
         const name = songSections()[Number(event.key) - 1];
         if (name) { event.preventDefault(); jumpToSection(name); return; }
       }
-      if (event.key === "ArrowRight") { event.preventDefault(); stepSlide(1); }
-      if (event.key === "ArrowLeft") { event.preventDefault(); stepSlide(-1); }
-      if (event.key === "Enter") { event.preventDefault(); if (app.draftMode === "clock") presentClock(); else if (app.draftMode === "timer") presentTimer(); else if (app.deck.length) { app.monitorView = "output"; pushState(buildLyricsState(true)); } }
-      if (event.key === "Escape") { app.monitorView = "output"; pushState({ ...app.state, live: false, black: false }); }
-      if (event.key.toLowerCase() === "b") { app.monitorView = "output"; pushState({ ...app.state, black: !app.state.black }); }
+      if (!action) return;
+      event.preventDefault();
+      if (action === "projection") openOutputWindow();
+      else if (action === "next") stepSlide(1);
+      else if (action === "prev") stepSlide(-1);
+      else if (action === "present") { if (app.draftMode === "clock") presentClock(); else if (app.draftMode === "timer") presentTimer(); else if (app.deck.length) { app.monitorView = "output"; pushState(buildLyricsState(true)); } }
+      else if (action === "clear") { app.monitorView = "output"; pushState({ ...app.state, live: false, black: false }); }
+      else if (action === "black") { app.monitorView = "output"; pushState({ ...app.state, black: !app.state.black }); }
     });
     addEventListener("resize", renderPreview);
   }
@@ -2533,6 +2585,12 @@
 
   function wireAppWindow() {
     $("#appWindowToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), appWindow: event.target.checked }; saveSettings(); });
+    $("#quitApp")?.addEventListener("click", async () => {
+      if (!confirm("Encerrar o NexStage? A projeção também será fechada.")) return;
+      try { await fetch("/api/quit", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); } catch (_) {}
+      document.body.innerHTML = '<p style="padding:40px;font:16px system-ui;color:#ccc;background:#111">NexStage encerrado. Pode fechar esta janela.</p>';
+      window.close();
+    });
     $("#lightModeToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), lightMode: event.target.checked }; applyUiSettings(); saveSettings(); });
     $("#sharedBrowserToggle").addEventListener("change", event => { app.settings.ui = { ...(app.settings.ui || {}), sharedBrowser: event.target.checked }; saveSettings(); toast(event.target.checked ? "Navegador único ligado" : "Navegador único desligado", "Vale a partir do próximo clique em Abrir telão."); });
     $("#openProjectionApp").addEventListener("click", async () => {
@@ -2540,6 +2598,9 @@
       catch (error) { toast("Não foi possível abrir a projeção", error.message); }
     });
     $("#closeProjectionApp").addEventListener("click", async () => { await api("/api/projection/close", { method: "POST", body: "{}" }); setProjectionButton(false); });
+    renderShortcuts();
+    $("#shortcutList").addEventListener("click", event => { const button = event.target.closest("[data-shortcut]"); if (button) captureShortcut(button.dataset.shortcut, button); });
+    $("#shortcutReset").addEventListener("click", () => { app.settings.ui = { ...(app.settings.ui || {}), shortcuts: {} }; saveSettings(); renderShortcuts(); toast("Atalhos restaurados"); });
     loadAppWindow(); refreshProjectionState();
     setInterval(() => { if (!document.hidden && app.projectionApp && !app.settings.ui?.sharedBrowser) refreshProjectionState(); }, 2500);
   }

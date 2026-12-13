@@ -337,6 +337,8 @@ def run(argv: list[str] | None = None) -> int:
         def quit_app(_icon: Any = None, _item: Any = None) -> None:
             request_stop()
 
+        nexstage_server.QUIT_HOOK = quit_app
+
         try:
             import pystray
             from PIL import Image

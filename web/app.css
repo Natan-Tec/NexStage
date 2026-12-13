@@ -506,6 +506,9 @@ body.light-mode *, body.light-mode *::before, body.light-mode *::after {
   -webkit-backdrop-filter: none !important; box-shadow: none !important; text-shadow: none !important; scroll-behavior: auto !important;
 }
 
+.shortcut-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:6px 0; }
+.shortcut-row .button { min-width:96px; }
+
 /* ==== tema laranja (atualização disponível) — gerado ==== */
 body.update-ready .button:hover { border-color:#66533a; }
 body.update-ready .button.primary { background:linear-gradient(180deg, #ff9127, #f38102); border-color:#ff9736; box-shadow:0 6px 18px #ff89052d; }

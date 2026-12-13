@@ -221,7 +221,7 @@ DEFAULT_SETTINGS = {
     "timer": DEFAULT_TIMER,
     "bible": {"showVersion": True, "referenceFormat": "full"},
     "fonts": {"autoImport": True, "prefix": "CMG"},
-    "ui": {"appWindow": True, "sharedBrowser": False, "lightMode": False},
+    "ui": {"appWindow": True, "sharedBrowser": False, "lightMode": False, "shortcuts": {}},
     "youtube": {"autoDownload": True, "defaultHeight": 720, "maxFps": 30, "volume": 0.8, "autoSwitchToFile": True},
     "song": {
         "showSectionLabels": True,
@@ -357,6 +357,9 @@ def version_numbers(value: str) -> tuple[int, int, int]:
 
 def update_supported() -> bool:
     return IS_FROZEN and sys.platform == "win32"
+
+
+QUIT_HOOK = None  # o iniciador coloca aqui a função que encerra o programa
 
 
 class UpdateService:
@@ -1974,6 +1977,15 @@ class NexStageHandler(BaseHTTPRequestHandler):
                     self.send_json({"ok": True}, cache=False)
                 else:
                     self.send_json({"error": "Não encontrei Chrome ou Edge para abrir a projeção."}, status=HTTPStatus.BAD_REQUEST, cache=False)
+            elif path == "/api/quit":
+                self.send_json({"ok": bool(QUIT_HOOK)}, cache=False)
+                if QUIT_HOOK:
+                    for kind in ("projection", "controller"):
+                        try:
+                            appwindow.close_window(kind)
+                        except Exception:  # noqa: BLE001 - quitting anyway
+                            pass
+                    threading.Timer(0.3, QUIT_HOOK).start()
             elif path == "/api/projection/close":
                 self.send_json({"closed": appwindow.close_window("projection")}, cache=False)
             elif path == "/api/automations/save":

@@ -25,6 +25,11 @@ Icon=$DEST/NexStage.png
 Terminal=false
 Categories=AudioVideo;Presentation;
 StartupNotify=false
+Actions=Quit;
+
+[Desktop Action Quit]
+Name=Encerrar NexStage
+Exec=$DEST/NexStage --stop
 DESKTOP
 
 ln -sf "$DEST/NexStage" "$BIN/nexstage"
