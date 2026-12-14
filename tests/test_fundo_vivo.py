@@ -77,9 +77,13 @@ def test_remote_pin_and_permissions(tmp_path, monkeypatch):
         assert raw(rbase, "/api/play", {"name": "a.webm"}, cookie)[0] == 200
         assert raw(rbase, "/api/black", {"black": True}, cookie)[0] == 200
         assert json.loads(raw(rbase, "/api/remote/info", cookie=cookie)[1])["black"] is True
-        for forbidden in ("/api/delete", "/api/upload", "/api/projection/open", "/api/remote", "/api/quit", "/api/monitor"):
+        for forbidden in ("/api/delete", "/api/upload", "/api/remote", "/api/quit", "/api/monitor"):
             assert raw(rbase, forbidden, {"name": "a.webm"}, cookie)[0] == 404, forbidden
         assert raw(rbase, "/api/videos", cookie=cookie)[0] == 404
+        monkeypatch.setattr(fv, "open_projection", lambda base: base.endswith(f":{fv.LOCAL_PORT}") or (_ for _ in ()).throw(AssertionError(base)))
+        assert raw(rbase, "/api/projection/open", {}, cookie)[0] == 200
+        assert raw(rbase, "/api/projection/open", {})[0] == 401
+        assert "projectionOpen" in json.loads(raw(rbase, "/api/remote/info", cookie=cookie)[1])
         assert (fv.VIDEOS / "a.webm").exists()
         for _ in range(5):
             raw(rbase, "/api/auth", {"pin": wrong})

@@ -11,6 +11,7 @@
   header { position:sticky; top:0; display:flex; gap:10px; align-items:center; padding:12px; background:var(--panel); border-bottom:1px solid var(--line); }
   header h1 { font-size:17px; margin:0; flex:1; }
   button { font:inherit; color:var(--text); background:#202838; border:1px solid var(--line); border-radius:10px; padding:12px 16px; }
+  button.open { background:#c8344d; border-color:#e04a63; }
   button.on { background:#fff; color:#000; }
   .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:12px; }
   .card { background:var(--panel); border:3px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -33,7 +34,7 @@
   <button id="enter">Entrar</button>
 </section>
 <section id="app" hidden>
-  <header><h1>Fundo Vivo</h1><button id="black">Preto</button></header>
+  <header><h1>Fundo Vivo</h1><button id="project">Apresentar</button><button id="black">Preto</button></header>
   <div class="grid" id="grid"></div>
 </section>
 <script>
@@ -44,6 +45,7 @@
   let info = { videos: [], video: "", black: false }, rev = 0, polling = false;
   function render() {
     $("#black").classList.toggle("on", info.black);
+    $("#project").textContent = info.projectionOpen ? "Fechar" : "Apresentar"; $("#project").classList.toggle("open", Boolean(info.projectionOpen));
     $("#grid").innerHTML = info.videos.map(v => `<div class="card${v.name === info.video && !info.black ? " active" : ""}" data-name="${esc(v.name)}"><div class="shot"><img alt="" src="/thumb/${encodeURIComponent(v.name)}"></div><div class="name">${esc(v.name.replace(/\.[^.]+$/, ""))}</div></div>`).join("");
   }
   async function load() {
@@ -58,7 +60,7 @@
         const r = await fetch("/api/state?since=" + rev, { cache: "no-store" });
         if (r.status === 401) { polling = false; return load(); }
         const s = await r.json(); rev = s.revision; info = { ...info, video: s.video, black: s.black }; render();
-        if (!document.hidden) { const l = await fetch("/api/remote/info", { cache: "no-store" }); if (l.ok) { const d = await l.json(); info.videos = d.videos; render(); } }
+        if (!document.hidden) { const l = await fetch("/api/remote/info", { cache: "no-store" }); if (l.ok) { const d = await l.json(); info.videos = d.videos; info.projectionOpen = d.projectionOpen; render(); } }
       } catch (_) { await new Promise(r => setTimeout(r, 2000)); }
     }
   }
@@ -68,6 +70,12 @@
   }
   $("#enter").onclick = enter; $("#pin").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
   $("#grid").addEventListener("click", async e => { const c = e.target.closest(".card"); if (!c) return; info.video = c.dataset.name; info.black = false; render(); await post("/api/play", { name: c.dataset.name }); if (navigator.vibrate) navigator.vibrate(30); });
+  $("#project").onclick = async () => {
+    const open = !info.projectionOpen; $("#project").disabled = true;
+    const response = await post(open ? "/api/projection/open" : "/api/projection/close");
+    if (!response.ok) alert((await response.json().catch(() => ({}))).error || "Não foi possível");
+    await new Promise(r => setTimeout(r, 700)); await load(); $("#project").disabled = false;
+  };
   $("#black").onclick = async () => { info.black = !info.black; render(); await post("/api/black", { black: info.black }); };
   load().then(ok => ok && poll());
 })();

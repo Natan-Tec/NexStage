@@ -41,7 +41,8 @@ SETTINGS = HOME / "settings.json"
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mov", ".m4v", ".mkv"}
 MAX_UPLOAD = 4 * 1024 * 1024 * 1024
 DEFAULT_PORT = 4320
-VERSION = "0.1.0"
+LOCAL_PORT = DEFAULT_PORT
+VERSION = "0.2.0"
 
 
 def new_pin() -> str:
@@ -323,7 +324,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
-        base = f"http://127.0.0.1:{self.server.server_address[1]}"
+        base = f"http://127.0.0.1:{LOCAL_PORT}"  # o player só é servido pela porta local, mesmo quando o pedido vem do celular
         if path == "/api/upload":
             self.handle_upload(urllib.parse.parse_qs(parsed.query).get("name", [""])[0])
             return
@@ -399,7 +400,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class RemoteHandler(Handler):
-    """O que o celular pode fazer: ver os vídeos, trocar e pôr preto. Nada de enviar, excluir ou abrir/fechar projeção."""
+    """O que o celular pode fazer: ver os vídeos, trocar, pôr preto e abrir/fechar a projeção. Nada de enviar ou excluir."""
 
     def authed(self) -> bool:
         jar = self.headers.get("Cookie", "")
@@ -417,7 +418,7 @@ class RemoteHandler(Handler):
             if not self.authed():
                 self.deny()
             elif path == "/api/remote/info":
-                self.send_json({"videos": list_videos(), **STORE.state})
+                self.send_json({"videos": list_videos(), "projectionOpen": appwindow.is_open("projection"), **STORE.state})
             else:
                 super().do_GET()
         else:
@@ -443,7 +444,7 @@ class RemoteHandler(Handler):
             else:
                 _fails.setdefault(ip, []).append(time.time())
                 self.send_json({"error": "PIN errado."}, HTTPStatus.FORBIDDEN)
-        elif path in ("/api/play", "/api/black"):
+        elif path in ("/api/play", "/api/black", "/api/projection/open", "/api/projection/close"):
             if self.authed():
                 super().do_POST()
             else:
@@ -453,10 +454,12 @@ class RemoteHandler(Handler):
 
 
 def make_server(port: int = DEFAULT_PORT) -> ThreadingHTTPServer:
+    global LOCAL_PORT
     for candidate in range(port, port + 20):
         try:
             server = ThreadingHTTPServer(("127.0.0.1", candidate), Handler)
             server.daemon_threads = True
+            LOCAL_PORT = candidate
             return server
         except OSError:
             continue
